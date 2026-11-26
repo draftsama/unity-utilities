@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
 using System.Runtime.InteropServices;
 using UnityEditor;
 using UnityEditor.Build;
@@ -402,14 +401,6 @@ namespace Modules.Utilities.Editor
         void DrawNotifySection()
         {
             EditorGUI.BeginChangeCheck();
-            data.isNotify = GUILayout.Toggle(data.isNotify, "Enable Message Notify", GUILayout.Width(150));
-            if (EditorGUI.EndChangeCheck())
-            {
-                settings.isNotify = data.isNotify;
-                MarkDirty();
-            }
-
-            EditorGUI.BeginChangeCheck();
             data.isSoundNotify = GUILayout.Toggle(data.isSoundNotify, "Enable Sound Notify", GUILayout.Width(150));
             if (EditorGUI.EndChangeCheck())
             {
@@ -483,7 +474,6 @@ namespace Modules.Utilities.Editor
                     data.buildVersion = PlayerSettings.bundleVersion;
                     data.buildName = buildProfiles[0].name;
                     data.buildSuffix = string.Empty;
-                    data.isNotify = false;
                     data.isSoundNotify = false;
                 }
             }
@@ -766,13 +756,6 @@ namespace Modules.Utilities.Editor
                 {
                     stackTrace = stackTrace.Replace("\n", " ");
                 }
-                var profile = buildProfiles[selectedBuildProfileIndex];
-                //write error message
-                if (data.isNotify)
-                {
-                    SendMessage(
-                        $"[Build Fail!]\nProfile Name: {profile.name}  \nVersion: {PlayerSettings.bundleVersion} \nPlatform: {EditorUserBuildSettings.activeBuildTarget} \nError: {condition} \nStackTrace: {stackTrace}");
-                }
 
 
             }
@@ -835,11 +818,6 @@ namespace Modules.Utilities.Editor
                 }
             }
 
-            if (data.isNotify)
-            {
-                SendMessage($"[Build Success!]\nProfile Name: {activeProfile.name}  \nVersion: {PlayerSettings.bundleVersion} \nPlatform: {EditorUserBuildSettings.activeBuildTarget}");
-            }
-
             if (data.isSoundNotify)
             {
 #if UNITY_EDITOR_WIN
@@ -885,48 +863,6 @@ namespace Modules.Utilities.Editor
 
         }
 
-
-        private const string _API_MESSAGE = "https://api.telegram.org/bot1671713978:AAG3PtLM9rR5rbmHlRLESgidMcHaclAVAmI/sendMessage?chat_id=1575164820&text=";
-        private void SendMessage(string _message)
-        {
-            //4096 //characters limit for telegram message
-            if (_message.Length > 4096)
-            {
-                Debug.LogWarning("Message exceeds Telegram character limit, truncating.");
-                _message = _message.Substring(0, 4096);
-            }
-            // Replace spaces with %20 for URL encoding
-            _message = Uri.EscapeDataString(_message);
-            // Send the message to Telegram
-            Get($"{_API_MESSAGE}{_message}");
-        }
-
-        private string Get(string _uri)
-        {
-            try
-            {
-                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(_uri);
-                request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-
-                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                using (Stream stream = response.GetResponseStream())
-                using (StreamReader reader = new StreamReader(stream))
-                {
-                    return reader.ReadToEnd();
-                }
-
-            }
-            catch (WebException ex)
-            {
-                Debug.LogError($"Error fetching data from {_uri}: {ex.Message}");
-                return null;
-            }
-            catch (Exception ex)
-            {
-                Debug.LogError($"Unexpected error: {ex.Message}");
-                return null;
-            }
-        }
 
         string RunCommand(string _cmd)
         {

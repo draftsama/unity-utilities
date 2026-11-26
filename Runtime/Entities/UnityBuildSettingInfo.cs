@@ -10,9 +10,5 @@ namespace Modules.Utilities
         public bool m_EnableSoundNotify;
         public bool m_EnableCopyFolder;
         public List<string> m_CopyFolderNameList;
-        public bool m_EnableSendMessage;
-
-        public string m_APISend =
-            "https://api.telegram.org/bot1671713978:AAGGuzmbA2IQlZlQz66Z9yNWtckivBZZuuw/sendMessage?chat_id=1575164820&text=";
     }
 }

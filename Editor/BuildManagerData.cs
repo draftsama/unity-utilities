@@ -76,7 +76,6 @@ namespace Modules.Utilities.Editor
         public bool enableCopyFiles = true;
         public List<string> copyFilePaths = new List<string>();
         
-        public bool isNotify = false;
         public bool isSoundNotify = false;
         public bool developmentBuild = false;
 
@@ -109,7 +108,6 @@ namespace Modules.Utilities.Editor
             // Load global settings
             if (globalSettings != null)
             {
-                isNotify = globalSettings.isNotify;
                 isSoundNotify = globalSettings.isSoundNotify;
             }
         }
@@ -144,7 +142,6 @@ namespace Modules.Utilities.Editor
             // Save global settings
             if (globalSettings != null)
             {
-                globalSettings.isNotify = isNotify;
                 globalSettings.isSoundNotify = isSoundNotify;
             }
         }
