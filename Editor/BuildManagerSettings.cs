@@ -11,7 +11,6 @@ namespace Modules.Utilities.Editor
      
         
         [Header("Global Build Configuration")]
-        public bool isNotify = false;
         public bool isSoundNotify = false;
         
         [Header("Profile-Specific Settings")]
