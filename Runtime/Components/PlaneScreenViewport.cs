@@ -51,10 +51,22 @@ public class PlaneScreenViewport : MonoBehaviour
         }
     }
 
+#if UNITY_EDITOR
+    // OnValidate can run before a perspective camera's projection is valid (scene load, entering Play mode),
+    // where ViewportToWorldPoint logs "Screen position out of view frustum"; defer to the next editor tick.
     private void OnValidate()
     {
+        EditorApplication.delayCall -= DelayedUpdatePlaneScreen;
+        EditorApplication.delayCall += DelayedUpdatePlaneScreen;
+    }
+
+    private void DelayedUpdatePlaneScreen()
+    {
+        if (this == null)
+            return;
         UpdatePlaneScreen();
     }
+#endif
 
     public void UpdatePlaneScreen()
     {
