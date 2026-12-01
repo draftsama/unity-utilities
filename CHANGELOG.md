@@ -63,3 +63,4 @@
 ### Fixed
 - A client took any beacon whose text merely started with its tag; the tag must now match exactly.
 - Stopping a client while it was still discovering no longer opens a socket afterwards.
+- A second `StartAsync` while a client is still discovering is ignored, and a stopped discovery no longer closes the socket of the one that replaced it.

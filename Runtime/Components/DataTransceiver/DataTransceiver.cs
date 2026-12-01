@@ -208,7 +208,7 @@ namespace Modules.Utilities
 
         public async UniTask StartAsync(CancellationToken ct = default)
         {
-            if (m_IsRunning) return;
+            if (m_IsRunning || m_IsDiscovering) return;
 
             _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             var token = SafeToken();
@@ -964,17 +964,18 @@ namespace Modules.Utilities
         private async UniTask DiscoverServerAsync(CancellationToken ct)
         {
             m_IsDiscovering = true;
+            var udp = new UdpClient();
+            _discoveryUdp = udp;
             try
             {
-                _discoveryUdp = new UdpClient();
-                _discoveryUdp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                _discoveryUdp.Client.Bind(new IPEndPoint(IPAddress.Any, m_DiscoveryPort));
+                udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                udp.Client.Bind(new IPEndPoint(IPAddress.Any, m_DiscoveryPort));
                 Log($"Waiting for server broadcast on discovery port {m_DiscoveryPort}...");
 
                 while (!ct.IsCancellationRequested)
                 {
                     UdpReceiveResult res;
-                    try { res = await _discoveryUdp.ReceiveAsync().AsUniTask().AttachExternalCancellation(ct); }
+                    try { res = await udp.ReceiveAsync().AsUniTask().AttachExternalCancellation(ct); }
                     catch (OperationCanceledException) { return; }
                     catch (ObjectDisposedException) { return; }
                     catch (Exception ex) { Log($"Discovery recv error: {ex.Message}"); continue; }
@@ -991,8 +992,8 @@ namespace Modules.Utilities
             finally
             {
                 m_IsDiscovering = false;
-                _discoveryUdp?.Close();
-                _discoveryUdp = null;
+                udp.Close();
+                if (ReferenceEquals(_discoveryUdp, udp)) _discoveryUdp = null;
             }
         }
 
@@ -1116,6 +1117,7 @@ namespace Modules.Utilities
             _udp = null;
             try { _discoveryUdp?.Close(); } catch { }
             _discoveryUdp = null;
+            m_IsDiscovering = false;
 
 
             var snapshot = new List<PeerState>(_peers.Values);
