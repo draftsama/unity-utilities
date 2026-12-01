@@ -48,3 +48,12 @@
 - UIMaskSoft takes the mask texture from the Image or RawImage on the same GameObject, and Show Mask toggles whether that mask graphic is drawn (like Mask.showMaskGraphic).
 - UIMaskSoft routes standard children through a shared material via IMaterialModifier (UI/UIMaskSoft shader) and hides content outside the mask rect.
 - UIMaskSoft supports TextMeshPro children via a per-instance SDF material variant (TextMeshPro/UIMaskSoft shader) that preserves font atlas, outline and underlay settings.
+
+## [1.0.11] - 2026-12-02
+### Added
+- DataTransceiver `m_BroadcastFromDataSocket`: a server broadcasts its beacon from the data socket, so Windows Firewall admits clients on a Public network without an inbound rule. Takes effect at runtime.
+- DataTransceiver `TryGetPeerEndPoint(peerId, out endPoint)`.
+- FileTransfer `m_RootOnly` / `FileTransferServerOptions.RootOnly`: refuse requests that name a subfolder.
+- `FileTransferClientOptions.MaxFileSizeBytes`: a download larger than the cap fails with TooLarge before any byte is written; the FileTransfer component passes `m_MaxFileSizeMB` through.
+### Changed
+- The server discovery beacon is sent from the data socket instead of a second socket, to the limited broadcast and every up IPv4 interface's directed broadcast.
