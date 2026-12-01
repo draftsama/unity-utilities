@@ -78,6 +78,7 @@ namespace Modules.Utilities
         [SerializeField] private bool m_IsConnected;
         [SerializeField] private bool m_IsHandshaking;
         [SerializeField] private bool m_IsReconnecting;
+        private int _reconnectGeneration;
         [SerializeField] private int m_LocalPeerId;
         [SerializeField] private int m_PeerCount;
 
@@ -247,8 +248,11 @@ namespace Modules.Utilities
             }
         }
 
+        /// <summary>Closes the transport and ends any reconnect loop; nothing dials again until the next StartAsync.</summary>
         public UniTask StopAsync()
         {
+            m_IsReconnecting = false;
+            _reconnectGeneration++;
             StopInternal(fireEvents: true);
             return UniTask.CompletedTask;
         }
@@ -929,17 +933,18 @@ namespace Modules.Utilities
 
         private async UniTaskVoid ReconnectAsync()
         {
+            var generation = ++_reconnectGeneration;
             m_IsReconnecting = true;
             DispatchMain(() => m_OnReconnecting?.Invoke());
             var attempt = 0;
             var delays = (m_ReconnectDelaysMs == null || m_ReconnectDelaysMs.Length == 0)
                 ? new[] { 1000, 2000, 5000 } : m_ReconnectDelaysMs;
-            while (m_IsReconnecting && this != null)
+            while (m_IsReconnecting && generation == _reconnectGeneration && this != null)
             {
                 var delay = delays[Math.Min(attempt, delays.Length - 1)];
                 try { await UniTask.Delay(delay); }
                 catch (OperationCanceledException) { return; }
-                if (!m_IsReconnecting) return;
+                if (!m_IsReconnecting || generation != _reconnectGeneration) return;
                 attempt++;
                 try { await StartAsync(); }
                 catch (Exception ex) { Log($"Reconnect attempt failed: {ex.Message}"); }
