@@ -53,7 +53,13 @@
 ### Added
 - DataTransceiver `m_BroadcastFromDataSocket`: a server broadcasts its beacon from the data socket, so Windows Firewall admits clients on a Public network without an inbound rule. Takes effect at runtime.
 - DataTransceiver `TryGetPeerEndPoint(peerId, out endPoint)`.
+- DataTransceiver `IsDiscovering`, and `DiscoveryBeacon.Format` / `TryRead` for the `{tag}|{port}` beacon.
+- Editor tests (`unity-utilities-tests`).
 - FileTransfer `m_RootOnly` / `FileTransferServerOptions.RootOnly`: refuse requests that name a subfolder.
 - `FileTransferClientOptions.MaxFileSizeBytes`: a download larger than the cap fails with TooLarge before any byte is written; the FileTransfer component passes `m_MaxFileSizeMB` through.
 ### Changed
 - The server discovery beacon is sent from the data socket instead of a second socket, to the limited broadcast and every up IPv4 interface's directed broadcast.
+- The server reads `m_DiscoveryTag` and `m_Port` each tick, so a new tag goes out without a restart.
+### Fixed
+- A client took any beacon whose text merely started with its tag; the tag must now match exactly.
+- Stopping a client while it was still discovering no longer opens a socket afterwards.

@@ -83,6 +83,7 @@ namespace Modules.Utilities
         [SerializeField] private bool m_IsConnected;
         [SerializeField] private bool m_IsHandshaking;
         [SerializeField] private bool m_IsReconnecting;
+        [SerializeField] private bool m_IsDiscovering;
         private int _reconnectGeneration;
         [SerializeField] private int m_LocalPeerId;
         [SerializeField] private int m_PeerCount;
@@ -132,6 +133,9 @@ namespace Modules.Utilities
         public bool IsConnected => m_IsConnected;
         public bool IsHandshaking => m_IsHandshaking;
         public bool IsReconnecting => m_IsReconnecting;
+
+        /// <summary>Client: listening for a server beacon whose tag matches m_DiscoveryTag; nothing is dialed yet.</summary>
+        public bool IsDiscovering => m_IsDiscovering;
         public bool IsServer => m_IsServer;
         public int LocalPeerId => m_LocalPeerId;
         // Read live: m_PeerCount is only synced after the dispatch queue drains, so it lags inside peer events.
@@ -227,6 +231,7 @@ namespace Modules.Utilities
                     // would never be dialed and the handshake would time out against the
                     // stale (usually loopback) address.
                     if (m_EnableDiscovery) await DiscoverServerAsync(token);
+                    token.ThrowIfCancellationRequested();
                     StartClientSocket();
                 }
 
@@ -864,11 +869,12 @@ namespace Modules.Utilities
         /// Sends the beacon from the data socket itself, never from a second socket: Windows Firewall
         /// admits unicast replies only on the port a broadcast left from. Each up IPv4 interface also
         /// gets its directed broadcast, because 255.255.255.255 leaves through one interface only.
-        /// Runs for every server and reads both switches each tick, so either can be turned on at runtime.
+        /// Runs for every server and reads both switches and the tag each tick, so any of them can change at runtime.
         /// </summary>
         private async UniTaskVoid DiscoveryServerLoop(CancellationToken ct)
         {
-            var bytes = Encoding.UTF8.GetBytes($"{m_DiscoveryTag}|{m_Port}");
+            string beacon = null;
+            byte[] bytes = null;
 
             try { _udp.EnableBroadcast = true; }
             catch (Exception ex) { Log($"Broadcast enable failed: {ex.Message}"); return; }
@@ -896,6 +902,13 @@ namespace Modules.Utilities
                         .SuppressCancellationThrow();
                     if (cancelled) return;
                     targets = refreshed;
+                }
+
+                var text = DiscoveryBeacon.Format(m_DiscoveryTag, m_Port);
+                if (text != beacon)
+                {
+                    beacon = text;
+                    bytes = Encoding.UTF8.GetBytes(text);
                 }
 
                 var udp = _udp;
@@ -945,11 +958,12 @@ namespace Modules.Utilities
         }
 
         /// <summary>
-        /// Blocks until a server broadcast is heard, then rewrites m_Host/m_Port so the
+        /// Blocks until a beacon whose tag equals m_DiscoveryTag exactly is heard, then rewrites m_Host/m_Port so the
         /// client socket is created against the discovered address. Returns on cancellation.
         /// </summary>
         private async UniTask DiscoverServerAsync(CancellationToken ct)
         {
+            m_IsDiscovering = true;
             try
             {
                 _discoveryUdp = new UdpClient();
@@ -966,10 +980,7 @@ namespace Modules.Utilities
                     catch (Exception ex) { Log($"Discovery recv error: {ex.Message}"); continue; }
 
                     var text = Encoding.UTF8.GetString(res.Buffer);
-                    if (!text.StartsWith(m_DiscoveryTag)) continue;
-                    var parts = text.Split('|');
-                    if (parts.Length < 2) continue;
-                    if (!int.TryParse(parts[1], out var serverPort)) continue;
+                    if (!DiscoveryBeacon.TryRead(text, m_DiscoveryTag, out var serverPort)) continue;
 
                     m_Host = res.RemoteEndPoint.Address.ToString();
                     m_Port = serverPort;
@@ -979,6 +990,7 @@ namespace Modules.Utilities
             }
             finally
             {
+                m_IsDiscovering = false;
                 _discoveryUdp?.Close();
                 _discoveryUdp = null;
             }

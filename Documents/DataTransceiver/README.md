@@ -204,10 +204,11 @@ msg.As<T>()         // JSON deserialize
 | `m_EnableDiscovery` | false | Server broadcasts; client listens to find server on LAN |
 | `m_DiscoveryPort` | 55556 | Separate UDP port for broadcast |
 | `m_DiscoveryIntervalMs` | 1000 | Broadcast interval (ms) |
-| `m_DiscoveryTag` | `DT-DISCOVER` | Identifier prefix in broadcast payload |
+| `m_DiscoveryTag` | `DT-DISCOVER` | Tag the beacon carries as `{tag}\|{port}`; a client takes only a beacon whose tag equals its own exactly. Read each tick, so a server may change it at runtime |
 | `m_BroadcastFromDataSocket` | false | Server: send the beacon even with discovery off (see below). Interval capped at 1000 ms while on |
 
 > When `m_EnableDiscovery = true` and client `m_Host` is empty, the client auto-fills the server address from the first valid broadcast it receives.
+> `IsDiscovering` is true while the client is still listening, before anything is dialed. Each reconnect listens again, so a server that moved to a new address is found again.
 
 #### Windows Firewall without an inbound rule
 
