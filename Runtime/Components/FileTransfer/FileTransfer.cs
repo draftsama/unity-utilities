@@ -61,6 +61,9 @@ namespace Modules.Utilities
         [SerializeField] public bool m_AllowUpload = true;
         [SerializeField] public bool m_AllowDownload = true;
 
+        [SerializeField, Tooltip("Server: refuse requests that name a subfolder, so only files directly in the root are reachable.")]
+        public bool m_RootOnly = false;
+
         [SerializeField, Tooltip("SHA-256 verification. Off saves CPU on trusted links.")]
         public bool m_VerifyHash = true;
 
@@ -196,6 +199,7 @@ namespace Modules.Utilities
                 VerifyHash = m_VerifyHash,
                 IdleTimeoutMs = m_IdleTimeoutMs,
                 SharedSecret = m_SharedSecret,
+                RootOnly = m_RootOnly,
             });
 
             _server.Log += message => Dispatch(() => Log(message));
@@ -235,6 +239,7 @@ namespace Modules.Utilities
                 VerifyHash = m_VerifyHash,
                 IdleTimeoutMs = m_IdleTimeoutMs,
                 SharedSecret = m_SharedSecret,
+                MaxFileSizeBytes = (long)m_MaxFileSizeMB * 1024 * 1024,
             });
 
             _client.Log += message => Dispatch(() => Log(message));

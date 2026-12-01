@@ -47,7 +47,9 @@ The server listens; the client dials. The server never opens a connection.
 | Client fetches a file from the server | `client.DownloadAsync(remoteName, remoteFolder)` |
 | Server wants a client to take a file | `server.NotifyFileAvailableAsync(peerId, name)` → client's `OnFileOffered` fires → client calls `DownloadAsync` |
 
-Only the server needs an open port.
+Only the server needs an open port. When the machine that holds the files is behind a firewall it
+cannot change (Windows on a Public network), make the *other* side the server and have the
+firewalled side dial out and `DownloadAsync` — outbound TCP needs no rule.
 
 ---
 
@@ -115,6 +117,7 @@ All events fire on the main thread — the component drains a queue in `Update()
 |-------|---------|-------------|
 | `m_AllowUpload` | true | Server accepts uploads |
 | `m_AllowDownload` | true | Server serves downloads |
+| `m_RootOnly` | false | Server refuses requests that name a subfolder; only files directly in the root are reachable |
 | `m_VerifyHash` | true | SHA-256 trailer. Off saves CPU on trusted links |
 | `m_SharedSecret` | empty | Optional. See Security below |
 | `m_ControlChannel` | none | Optional `DataTransceiver`. See below |

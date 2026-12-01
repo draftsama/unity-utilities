@@ -17,6 +17,9 @@ namespace Modules.Utilities
         public bool VerifyHash = true;
         public int IdleTimeoutMs = 30000;
         public string SharedSecret = string.Empty;
+
+        /// <summary>Downloads the server announces as larger than this fail with TooLarge before any byte is written. 0 = no cap.</summary>
+        public long MaxFileSizeBytes;
     }
 
     /// <summary>
@@ -153,6 +156,10 @@ namespace Modules.Utilities
                         return FileTransferResult.Fail(accept.Status, name, accept.Meta.error ?? accept.Status.ToString());
 
                     var size = accept.Meta.size;
+                    if (_options.MaxFileSizeBytes > 0 && size > _options.MaxFileSizeBytes)
+                        return FileTransferResult.Fail(FileTransferStatus.TooLarge, name,
+                            $"{size} bytes exceeds the {_options.MaxFileSizeBytes}-byte cap");
+
                     var wantHash = (accept.Flags & FileTransferProtocol.FLAG_HASH) != 0;
 
                     var directory = Path.GetDirectoryName(target);
