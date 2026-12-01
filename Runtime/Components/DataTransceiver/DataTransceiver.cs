@@ -69,6 +69,11 @@ namespace Modules.Utilities
         [SerializeField, Range(200, 10000)] public int m_DiscoveryIntervalMs = 1000;
         [SerializeField] public string m_DiscoveryTag = "DT-DISCOVER";
 
+        [SerializeField, Tooltip("Server: broadcast the discovery beacon from the data socket even with discovery off. " +
+            "Windows Firewall lets unicast replies to a socket's broadcast in for ~3 s, so clients can reach the data port " +
+            "without an inbound rule. The interval is capped at 1000 ms while this is on. Takes effect at runtime.")]
+        public bool m_BroadcastFromDataSocket = false;
+
         [Header("Performance")]
         [SerializeField, Range(1, 4096)] public int m_MaxPayloadKB = 256;
         [SerializeField, Range(500, 60000)] public int m_FragmentTtlMs = 5000;
@@ -140,6 +145,13 @@ namespace Modules.Utilities
                 foreach (var kv in _peers) list.Add(kv.Value.ToInfo());
                 return list;
             }
+        }
+
+        /// <summary>The address a connected peer sends from. False once the peer has gone.</summary>
+        public bool TryGetPeerEndPoint(int peerId, out IPEndPoint endPoint)
+        {
+            endPoint = _peers.TryGetValue(peerId, out var peer) ? peer.EndPoint : null;
+            return endPoint != null;
         }
 
         public PeerStats GetStats(int peerId)
@@ -220,7 +232,7 @@ namespace Modules.Utilities
 
                 m_IsRunning = true;
 
-                if (m_IsServer && m_EnableDiscovery) DiscoveryServerLoop(token).Forget();
+                if (m_IsServer) DiscoveryServerLoop(token).Forget();
 
                 ReceiveLoop(token).Forget();
                 RetransmitLoop(token).Forget();
@@ -845,34 +857,91 @@ namespace Modules.Utilities
 
         #region Discovery
 
+        private const int BROADCAST_TARGET_REFRESH_MS = 10000;
+        private const int FIREWALL_WINDOW_SAFE_INTERVAL_MS = 1000;
+
+        /// <summary>
+        /// Sends the beacon from the data socket itself, never from a second socket: Windows Firewall
+        /// admits unicast replies only on the port a broadcast left from. Each up IPv4 interface also
+        /// gets its directed broadcast, because 255.255.255.255 leaves through one interface only.
+        /// Runs for every server and reads both switches each tick, so either can be turned on at runtime.
+        /// </summary>
         private async UniTaskVoid DiscoveryServerLoop(CancellationToken ct)
         {
+            var bytes = Encoding.UTF8.GetBytes($"{m_DiscoveryTag}|{m_Port}");
+
+            try { _udp.EnableBroadcast = true; }
+            catch (Exception ex) { Log($"Broadcast enable failed: {ex.Message}"); return; }
+
+            var targets = new[] { new IPEndPoint(IPAddress.Broadcast, m_DiscoveryPort) };
+            var nextRefreshTicks = 0L;
+
+            while (!ct.IsCancellationRequested)
+            {
+                var interval = m_BroadcastFromDataSocket
+                    ? Math.Min(m_DiscoveryIntervalMs, FIREWALL_WINDOW_SAFE_INTERVAL_MS)
+                    : m_DiscoveryIntervalMs;
+
+                if (!m_EnableDiscovery && !m_BroadcastFromDataSocket)
+                {
+                    if (await UniTask.Delay(interval, cancellationToken: ct).SuppressCancellationThrow()) return;
+                    continue;
+                }
+
+                var nowTicks = DateTime.UtcNow.Ticks;
+                if (nowTicks >= nextRefreshTicks)
+                {
+                    nextRefreshTicks = nowTicks + TimeSpan.TicksPerMillisecond * BROADCAST_TARGET_REFRESH_MS;
+                    var (cancelled, refreshed) = await UniTask.RunOnThreadPool(() => BroadcastTargets(m_DiscoveryPort), cancellationToken: ct)
+                        .SuppressCancellationThrow();
+                    if (cancelled) return;
+                    targets = refreshed;
+                }
+
+                var udp = _udp;
+                if (udp == null) return;
+                foreach (var target in targets)
+                {
+                    try { udp.Send(bytes, bytes.Length, target); }
+                    catch (ObjectDisposedException) { return; }
+                    catch (Exception ex) { Log($"Discovery send to {target} failed: {ex.Message}"); }
+                }
+
+                if (await UniTask.Delay(interval, cancellationToken: ct).SuppressCancellationThrow()) return;
+            }
+        }
+
+        private IPEndPoint[] BroadcastTargets(int port)
+        {
+            var targets = new List<IPEndPoint> { new IPEndPoint(IPAddress.Broadcast, port) };
             try
             {
-                _discoveryUdp = new UdpClient();
-                _discoveryUdp.EnableBroadcast = true;
-                _discoveryUdp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                var bcast = new IPEndPoint(IPAddress.Broadcast, m_DiscoveryPort);
-                var msgString = $"{m_DiscoveryTag}|{m_Port}";
-                var bytes = Encoding.UTF8.GetBytes(msgString);
-
-                while (!ct.IsCancellationRequested)
+                foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    try
+                    if (nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    if (nic.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+
+                    foreach (var unicast in nic.GetIPProperties().UnicastAddresses)
                     {
-                        await _discoveryUdp.SendAsync(bytes, bytes.Length, bcast).AsUniTask().AttachExternalCancellation(ct);
+                        if (unicast.Address.AddressFamily != AddressFamily.InterNetwork || unicast.IPv4Mask == null) continue;
+
+                        var address = unicast.Address.GetAddressBytes();
+                        var mask = unicast.IPv4Mask.GetAddressBytes();
+                        if (mask.Length != 4 || (mask[0] | mask[1] | mask[2] | mask[3]) == 0) continue;
+
+                        var directed = new byte[4];
+                        for (var i = 0; i < 4; i++) directed[i] = (byte)(address[i] | ~mask[i]);
+
+                        var target = new IPEndPoint(new IPAddress(directed), port);
+                        if (!targets.Contains(target)) targets.Add(target);
                     }
-                    catch (OperationCanceledException) { break; }
-                    catch (ObjectDisposedException) { break; }
-                    catch (Exception ex) { Log($"Discovery send error: {ex.Message}"); }
-                    await UniTask.Delay(m_DiscoveryIntervalMs, cancellationToken: ct);
                 }
             }
-            finally
+            catch (Exception ex)
             {
-                _discoveryUdp?.Close();
-                _discoveryUdp = null;
+                Log($"Interface scan failed, sending the limited broadcast only: {ex.Message}");
             }
+            return targets.ToArray();
         }
 
         /// <summary>

@@ -205,8 +205,23 @@ msg.As<T>()         // JSON deserialize
 | `m_DiscoveryPort` | 55556 | Separate UDP port for broadcast |
 | `m_DiscoveryIntervalMs` | 1000 | Broadcast interval (ms) |
 | `m_DiscoveryTag` | `DT-DISCOVER` | Identifier prefix in broadcast payload |
+| `m_BroadcastFromDataSocket` | false | Server: send the beacon even with discovery off (see below). Interval capped at 1000 ms while on |
 
 > When `m_EnableDiscovery = true` and client `m_Host` is empty, the client auto-fills the server address from the first valid broadcast it receives.
+
+#### Windows Firewall without an inbound rule
+
+A Windows server on a **Public** network drops every unsolicited UDP packet unless the exe has an
+inbound Allow rule — and the first-run "Allow access" dialog leaves a **Block** rule when nobody
+presses Allow. Windows does admit unicast *replies* for about 3 s on the port a broadcast left
+from. With `m_BroadcastFromDataSocket = true` the server broadcasts its beacon from the data
+socket every second, so a client's SYN to the data port always lands inside that window; after the
+handshake the server's own SYN_ACK and heartbeats keep the flow open. Clients need no change and
+never have to hear the broadcast.
+
+Measured on Windows 11 with a Block rule on the exe (same /24): unsolicited 0/10, with the beacon
+12/12. Not tested: several adapters, a client on another subnet. Wi-Fi with client isolation blocks
+it like everything else. TCP cannot use this — open TCP from the Windows side instead.
 
 ### Performance
 | Field | Default | Description |
