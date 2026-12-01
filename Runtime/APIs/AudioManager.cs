@@ -64,7 +64,13 @@ namespace Modules.Utilities
                 ResourcesIsLoaded = false;
                 var audioClips = await ResourceManager.GetAudioClipsAsync(m_RequireAudios.ToArray());
 
-                AddAudioList(audioClips.ToList());
+                for (int i = 0; i < audioClips.Length; i++)
+                {
+                    if (audioClips[i] == null)
+                        Debug.LogWarning($"AudioManager: required audio '{m_RequireAudios[i]}' not found");
+                }
+
+                AddAudioList(audioClips.Where(_ => _ != null).ToList());
                 Debug.Log("Load Audio Completed");
                 m_OnLoadRequireCompleted?.Invoke();
 
@@ -152,7 +158,7 @@ namespace Modules.Utilities
 
                 await UniTask.WaitUntil(() => ResourcesIsLoaded, cancellationToken: _token);
 
-                var clip = instance.m_Audiolist.FirstOrDefault(_ => _.name == _name);
+                var clip = instance.m_Audiolist.FirstOrDefault(_ => _ != null && _.name == _name);
 
                 if (clip == null)
                 {
@@ -250,7 +256,7 @@ namespace Modules.Utilities
 
                 await UniTask.WaitUntil(() => ResourcesIsLoaded, cancellationToken: _token);
 
-                var clip = instance.m_Audiolist.FirstOrDefault(_ => _.name == _name);
+                var clip = instance.m_Audiolist.FirstOrDefault(_ => _ != null && _.name == _name);
 
                 if (clip == null)
                 {
@@ -295,7 +301,7 @@ namespace Modules.Utilities
         public static bool HasAudio(string _name)
         {
             var instance = GetInstance();
-            return instance.m_Audiolist.FirstOrDefault(_ => _.name == _name) != null;
+            return instance.m_Audiolist.FirstOrDefault(_ => _ != null && _.name == _name) != null;
 
         }
         public static void StopBGM(float _fade = 0)
