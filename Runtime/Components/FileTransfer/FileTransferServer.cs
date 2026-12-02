@@ -21,6 +21,9 @@ namespace Modules.Utilities
         public bool VerifyHash = true;
         public int IdleTimeoutMs = 30000;
         public string SharedSecret = string.Empty;
+
+        /// <summary>Refuses any request that names a subfolder, so only files directly in RootFolder are reachable.</summary>
+        public bool RootOnly;
     }
 
     /// <summary>
@@ -200,6 +203,12 @@ namespace Modules.Utilities
                 return;
             }
 
+            if (_options.RootOnly && !string.IsNullOrEmpty(request.Meta.folder))
+            {
+                await RespondAsync(stream, FileTransferStatus.BadRequest, "subfolders are not served", ct).ConfigureAwait(false);
+                return;
+            }
+
             string target;
             string pathError;
             if (!FileTransferProtocol.TryResolveSafePath(_options.RootFolder, request.Meta.folder, name, out target, out pathError))
@@ -279,6 +288,12 @@ namespace Modules.Utilities
             if (!_options.AllowDownload)
             {
                 await RespondAsync(stream, FileTransferStatus.Rejected, "downloads are disabled on this server", ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (_options.RootOnly && !string.IsNullOrEmpty(request.Meta.folder))
+            {
+                await RespondAsync(stream, FileTransferStatus.BadRequest, "subfolders are not served", ct).ConfigureAwait(false);
                 return;
             }
 

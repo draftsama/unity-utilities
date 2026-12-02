@@ -151,7 +151,9 @@ namespace Modules.Utilities
             {
                 var enabled = serializedObject.FindProperty("m_EnableDiscovery");
                 EditorGUILayout.PropertyField(enabled);
-                if (enabled.boolValue)
+                var fromDataSocket = serializedObject.FindProperty("m_BroadcastFromDataSocket");
+                EditorGUILayout.PropertyField(fromDataSocket);
+                if (enabled.boolValue || fromDataSocket.boolValue)
                 {
                     EditorGUILayout.PropertyField(serializedObject.FindProperty("m_DiscoveryPort"));
                     EditorGUILayout.PropertyField(serializedObject.FindProperty("m_DiscoveryIntervalMs"));

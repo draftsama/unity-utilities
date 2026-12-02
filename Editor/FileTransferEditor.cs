@@ -30,7 +30,7 @@ namespace Modules.Utilities.Editor
             DrawGroup(ref _showConnection, "Connection", "m_Host", "m_Port", "m_BindAddress", "m_ConnectTimeoutMs");
             DrawGroup(ref _showFolders, "Folders", "m_RootFolder", "m_DownloadFolder");
             DrawGroup(ref _showLimits, "Limits", "m_MaxFileSizeMB", "m_MaxConcurrentTransfers", "m_BufferSizeKB", "m_IdleTimeoutMs");
-            DrawGroup(ref _showPolicy, "Policy", "m_AllowUpload", "m_AllowDownload", "m_VerifyHash", "m_SharedSecret", "m_ControlChannel");
+            DrawGroup(ref _showPolicy, "Policy", "m_AllowUpload", "m_AllowDownload", "m_RootOnly", "m_VerifyHash", "m_SharedSecret", "m_ControlChannel");
             DrawGroup(ref _showEvents, "Events",
                 "m_OnTransferStarted", "m_OnTransferProgress", "m_OnTransferCompleted",
                 "m_OnTransferFailed", "m_OnFileOffered", "m_OnServerReady");
